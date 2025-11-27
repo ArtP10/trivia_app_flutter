@@ -1,3 +1,4 @@
+import 'package:mercantil_trivia/models/quizModel.dart';
 import 'package:mercantil_trivia/models/userDataModel.dart';
 import 'package:mongo_dart/mongo_dart.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -99,4 +100,69 @@ class MongoDataSource {
     if (data == null) return null;
     return User.fromMap(data);
   }
+
+
+  Future<List<Quiz>> getQuizzes() async {
+    final data = await _quizzes.find(
+      where.sortBy('sequence_order')
+    ).toList();
+    
+    return data.map((map) => Quiz.fromMap(map)).toList();
+  }
+
+  /// Submit an answer for a quiz
+  /// 
+  /// [user]: The current logged-in user
+  /// [quizId]: The ID of the quiz being answered
+  /// [selectedAnswer]: The answer object selected by the user
+  Future<User> submitQuizAnswer(User user, ObjectId quizId, QuizAnswer selectedAnswer) async {
+    
+    // 1. Validation: Prevent answering twice locally before hitting DB
+    if (user.hasCompletedQuiz(quizId)) {
+      throw Exception("User has already completed this quiz.");
+    }
+
+    // 2. Prepare the update modifier
+    var modifier = modify;
+
+    // A. Always push to history (whether correct or incorrect)
+    final historyObject = {
+      'quiz_id': quizId,
+      'is_correct': selectedAnswer.isCorrect,
+      'timestamp': DateTime.now()
+    };
+    
+    modifier = modifier.push('completed_quizzes', historyObject);
+
+    // B. If correct, increment score
+    if (selectedAnswer.isCorrect) {
+      modifier = modifier.inc('score', selectedAnswer.points);
+    }
+
+    // 3. Execute Update
+    await _users.update(
+      where.eq('_id', user.id), 
+      modifier
+    );
+
+    // 4. Return updated User object so UI can refresh immediately
+    // We re-fetch to ensure we have the exact server state
+    final updatedUser = await _users.findOne(where.eq('_id', user.id));
+    
+    if (updatedUser == null) throw Exception("Error updating user state");
+    
+    return User.fromMap(updatedUser);
+  }
+
+
+  Future<List<User>> getLeaderboard() async {
+    final data = await _users.find(
+      where.sortBy('score', descending: true).limit(50)
+    ).toList();
+    
+    return data.map((e) => User.fromMap(e)).toList();
+  }
+  
 }
+
+

@@ -26,14 +26,20 @@ class _LoginViewState extends State<LoginView> {
   Future<void> _saveAndRedirect(User user) async {
     final prefs = await SharedPreferences.getInstance();
     
-    // We explicitly map the fields here to ensure ObjectIds are converted to Strings.
-    // This guarantees the 'score' and 'completed_quizzes' are saved safely.
     final userMap = {
-      'id': user.id?.toHexString(), // Convert Mongo ID to String
+      'id': user.id?.toHexString(),
       'name': user.name,
       'cedula': user.cedula,
-      'score': user.score, // ✅ We are saving the score
-      'completed_quizzes': user.completedQuizzes.map((id) => id.toHexString()).toList(), // ✅ We are saving the quiz history
+      'score': user.score,
+      
+      // ✅ FIX: Map the 'CompletedQuiz' object to a JSON-friendly Map
+      'completed_quizzes': user.completedQuizzes.map((item) {
+        return {
+          'quiz_id': item.quizId.toHexString(), // Convert ObjectId to String
+          'is_correct': item.isCorrect,
+          'timestamp': item.timestamp.toIso8601String(),
+        };
+      }).toList(), 
     };
 
     String userJson = jsonEncode(userMap); 
