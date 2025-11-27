@@ -1,0 +1,7 @@
+flutter/ephemeral
+.env
+.metadata
+.android
+.build
+.dart_tool
+.idea
